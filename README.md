@@ -15,7 +15,7 @@ Make sure you have the required packages installed:
 sudo apt install python3-gpiozero python3-pigpio pigpio
 ```
 
-#### Raspberry Pi OS 12 (bookworm):
+#### Raspberry Pi OS 12 & 13 (bookworm & trixie):
 ```bash
 sudo apt install python3-gpiozero=1.6.2-1+b4 python3-pigpio pigpio
 sudo apt-mark hold python3-gpiozero
