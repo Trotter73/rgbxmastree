@@ -6,7 +6,7 @@ I would recommend getting familiar with the [official examples](https://github.c
 
 ## Getting Started
 
-This has been tested on a Raspberry Pi 4 and ZeroW but it should be compatible with any model.
+This has been tested on a Raspberry Pi 4 and ZeroW but it should be compatible with any model. It has also been run on Debian 13 (trixie).
 
 Make sure you have the required packages installed:
 
@@ -30,7 +30,7 @@ Run the main script:
 ```bash
 python3 main.py
 ```
-The `main.py` script cycles through the effects, choosing another effect at random every 60-90 seconds.
+The `main.py` script cycles through the effects, choosing another effect at random every 60-90 seconds (adjustable, see below). It also starts a small web page for controlling the tree.
 
 ## Notes
 Most of this code was based on the examples found here https://github.com/ThePiHut/rgbxmastree/.
@@ -48,3 +48,76 @@ The `tree.py` module in this repository is heavily modified from the official ve
 * The brightness can be set for individual pixels
 * Updates can be disabled, allowing you to configure the pixel values then apply the changes all at once. To use this set `tree.updates_enabled = False` then call `tree.apply()` to update the state of the LEDs.
 * Uses the `pigpio` SPI driver instead of the default (`rpigpio` I think) to improve update time.
+
+## Running as a service
+
+`main.py` is designed to run all the time. The tree switches itself on and off according to a schedule, so you don't need
+cron jobs or a separate script to turn it off. Edit `rgbxmastree.service` to match your username and install path, then:
+
+```bash
+sudo cp rgbxmastree.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rgbxmastree.service
+```
+
+The service stops cleanly (SIGINT/SIGTERM), switching the tree off and closing it properly.
+
+## Web page and schedule
+
+`main.py` serves a page on port 8080: `http://<pi-address>:8080/`. There is no password, so keep it on your home network.
+
+* **When:** follow the schedule (default 09:00 to 22:30, local time, windows that span midnight work), or force the tree always on or always off
+* **Brightness:** an overall level, plus optional gradual dimming over the last N minutes before switch-off
+* **Effects:** choose which effects are in the shuffle, show just one, set how long each runs, or skip to the next
+* The current state is also available as JSON at `/api/status`
+
+Changes take effect immediately and are saved in `schedule.json` next to `main.py` (not tracked by git). The same settings
+can be changed from Python via `Schedule.update()` in `lib/schedule.py`.
+
+## Effects
+
+Effects are registered by name in the `EFFECTS` dictionary in `main.py`. Several are one effect used with different palettes
+(`lib/palettes.py`), so adding a variant is one line.
+
+| Effect | What it does |
+| --- | --- |
+| `brightness_waves2`, `colour_cycle`, `colour_flashers`, `colour_streams`, `colour_swap`, `colour_waves`, `colour_waves_vertical`, `random_colours`, `random_sparkles` | The original effects |
+| `sparkles_*`, `streams_*` | Random sparkles / streams of light down the arms, in ice, red/gold or green/red palettes |
+| `traditional_tree` | Green tree, pulsing gold star, baubles that fade in and out |
+| `warm_twinkle` | Every pixel swells and fades on its own cycle, like fairy lights |
+| `beacon_green_red`, `beacon_red_gold` | A bright spot sweeps round the tree with a fading trail |
+| `candy_cane`, `candy_cane_red_green` | Diagonal stripes spiralling round and down the tree |
+| `snowfall` | Snowflakes fall from the top down random arms |
+| `burst` | A flash at the star spreads outward ring by ring, then fades |
+| `countdown` | Advent-style: the 24 arm LEDs are the days to Christmas, one goes out each day. Sparkles gold and white from Christmas Day for twelve days; otherwise shows the traditional tree |
+
+### Writing an effect
+
+An effect is a function `effect(tree, stop_func)` that runs until `stop_func()` returns true (or forever if `stop_func` is
+`None`). For animations, `lib/anim.py` has `run_frames(tree, stop_func, step)`, which calls your `step(elapsed_seconds)`
+about 30 times a second, sends the whole frame to the tree in one update, and blends in from the previous effect.
+`mix()` and `scale()` blend and dim colours.
+
+## Tree layout
+
+Pixel 3 is the star on top. The other 24 pixels are 8 "arms": a column of 3 LEDs down each face of the two crossed boards,
+listed top to bottom in `lib/layout.py`. `ARM_ORDER` in the same file gives the order of the arms going round the tree, which
+the effects that sweep or spiral (beacon, candy cane, snowfall) rely on. The values in this repository run clockwise when
+viewed from above; reverse the list for the opposite direction.
+
+`identify.py` helps you check a tree (stop the service first so two programs aren't driving it):
+
+```bash
+python3 identify.py          # step through pixels 0-24 one at a time
+python3 identify.py 3 7      # light just those pixels
+python3 identify.py --arms   # the 8 arms in different colours (star white)
+python3 identify.py --order  # one arm at a time in ARM_ORDER, should travel smoothly round the tree
+python3 identify.py --tiers  # top, middle and bottom LED of every arm in turn
+```
+
+## Brightness and colour handling
+
+`lib/tree.py` applies a gamma curve (`GAMMA`) so fades and dim colours look smoother, and spreads dimming across the LEDs'
+5-bit global and 8-bit colour brightness controls (`FINE_DIMMING`). Set `GAMMA = 1.0` and `FINE_DIMMING = False` there for the
+old behaviour. The tree's `master` property scales the brightness of everything at once; the schedule uses it for the
+brightness setting and evening dimming.

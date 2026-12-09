@@ -6,6 +6,17 @@ from gpiozero.pins.pigpio import PiGPIOFactory
 
 max_brightness = 31
 
+# Colour values are treated as "looks right on screen" values and converted to LED power
+# with this gamma, which makes fades and dim colours look much smoother. Set to 1.0 for the
+# old linear behaviour.
+GAMMA = 2.2
+
+# The LEDs have a coarse 5-bit global brightness and a fine 8-bit colour level. When True,
+# apply() picks the lowest global brightness that can show the requested level and spends
+# the 8-bit colour range on it, giving much smoother dimming than the 5-bit value alone.
+# Set to False to send brightness_int exactly as before.
+FINE_DIMMING = True
+
 
 class Pixel:
     def __init__(self, parent, index, brightness=0.5):
@@ -82,6 +93,7 @@ class RGBXmasTree(SourceMixin, SPIDevice):
         self._spi.rate = 250000
         self._all = [Pixel(parent=self, index=i, brightness=brightness) for i in range(pixels)]
         self.updates_enabled = True
+        self._master = 1.0
         self.off()
 
     def __len__(self):
@@ -143,13 +155,44 @@ class RGBXmasTree(SourceMixin, SPIDevice):
         self.updates_enabled = was_enabled
         self.apply(False)
 
+    @property
+    def master(self):
+        """Overall brightness multiplier on top of every pixel's own brightness (1.0 = unchanged)."""
+        return self._master
+
+    @master.setter
+    def master(self, value):
+        value = max(0.0, float(value))
+        if abs(value - self._master) > 0.001:
+            self._master = value
+            self.apply(False)
+
+    @staticmethod
+    def _channel(c):
+        return max(0.0, min(1.0, c)) ** GAMMA
+
+    def _pixel_bytes(self, p):
+        """[global brightness byte, B, G, R] for one pixel"""
+        r, g, b = (self._channel(p.r), self._channel(p.g), self._channel(p.b))
+        level = p.brightness_int / max_brightness * self._master  # 1.0 = full LED power
+        if not FINE_DIMMING:
+            glob = min(max_brightness, p.brightness_int)
+            k = self._master * 255
+            return [0b11100000 | glob, min(255, int(b * k)), min(255, int(g * k)), min(255, int(r * k))]
+        peak = max(r, g, b) * level
+        if peak <= 0:
+            return [0b11100000, 0, 0, 0]
+        glob = min(max_brightness, max(1, -int(-peak * max_brightness // 1)))  # ceil
+        k = level * max_brightness / glob * 255
+        return [0b11100000 | glob, min(255, int(b * k + 0.5)), min(255, int(g * k + 0.5)), min(255, int(r * k + 0.5))]
+
     def apply(self, force=True):
         if not (self.updates_enabled or force):
             return
 
         start_of_frame = [0] * 4
         end_of_frame = [0] * 5
-        pixels = [[0b11100000 | p.brightness_int, int(p.b * 255), int(p.g * 255), int(p.r * 255)] for p in self]
+        pixels = [self._pixel_bytes(p) for p in self]
         pixel_bytes = [i for p in pixels for i in p]
         data = start_of_frame + pixel_bytes + end_of_frame
         self._spi.transfer(data)
