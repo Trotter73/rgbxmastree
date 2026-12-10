@@ -10,15 +10,9 @@ This has been tested on a Raspberry Pi 4 and ZeroW but it should be compatible w
 
 Make sure you have the required packages installed:
 
-#### Raspberry Pi OS 11 (bullseye):
-```bash
-sudo apt install python3-gpiozero python3-pigpio pigpio
-```
-
 #### Raspberry Pi OS 12 & 13 (bookworm & trixie):
 ```bash
-sudo apt install python3-gpiozero=1.6.2-1+b4 python3-pigpio pigpio
-sudo apt-mark hold python3-gpiozero
+sudo apt install python3-gpiozero python3-pigpio pigpio
 ```
 
 Start pigpiod:
