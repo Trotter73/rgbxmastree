@@ -6,7 +6,7 @@ I would recommend getting familiar with the [official examples](https://github.c
 
 ## Getting Started
 
-This has been tested on a Raspberry Pi 4 and ZeroW but it should be compatible with any model. It has also been run on Debian 13 (trixie).
+This has been tested on a Raspberry Pi 4 and ZeroW but it should be compatible with any model.
 
 Make sure you have the required packages installed:
 
