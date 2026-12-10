@@ -27,6 +27,7 @@ def _colour_waves(tree: RGBXmasTree, stop_func, rows, start_colour=Color('red'))
 
 
 def colour_waves_vertical(tree: RGBXmasTree, stop_func, start_colour=Color('red')):
+    """A rainbow of colour bands, one per arm, flows round the tree."""
     rows = [
         [3, 2, 1, 0],
         [9, 8, 7],
@@ -41,6 +42,7 @@ def colour_waves_vertical(tree: RGBXmasTree, stop_func, start_colour=Color('red'
 
 
 def colour_waves(tree: RGBXmasTree, stop_func, start_colour=Color('red')):
+    """A rainbow of colour bands, one per tier, flows round the tree."""
     rows = [
         [3],
         [2, 4, 9, 10, 21],

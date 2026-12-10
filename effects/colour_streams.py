@@ -9,6 +9,7 @@ from lib.tree import RGBXmasTree
 
 
 def colour_streams(tree: RGBXmasTree, stop_func):
+    """A multi-coloured tree, with streams of contrasting colour running down random arms."""
     stream_pixels = [
         [3, 2, 1, 0],
         [3, 4, 5, 6],

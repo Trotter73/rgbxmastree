@@ -1,14 +1,21 @@
 [Unit]
 Description=RGB Xmas Tree
+After=network.target pigpiod.service
+# This tree always uses pigpio, so the pigpio daemon must be running first.
 Requires=pigpiod.service
-After=multi-user.target
-Conflicts=getty@tty1.service
 
 [Service]
 Type=simple
+# install-service.sh fills in the user and paths for you. If you edit this by hand instead, change them to match
+# your setup. The user must be in the "gpio" group (the default Raspberry Pi OS user is).
+User=pi
+WorkingDirectory=/home/pi/rgbxmastree
 ExecStart=/usr/bin/python3 /home/pi/rgbxmastree/main.py
-Restart=always
-KillSignal=SIGINT
+# main.py shuts down cleanly on SIGTERM, so a normal stop switches the LEDs off and frees the pins.
+TimeoutStopSec=10
+# Restart if it crashes, but not after a normal "systemctl stop".
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target

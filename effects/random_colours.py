@@ -10,6 +10,7 @@ from lib.tree import RGBXmasTree
 # Like random_sparkles but uses a preset list of colours
 
 def random_colours(tree: RGBXmasTree, stop_func):
+    """Random LEDs keep changing between six bright colours."""
     colours = [
         Color('red'),
         Color('yellow'),

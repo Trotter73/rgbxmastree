@@ -10,6 +10,7 @@ from lib.tree import RGBXmasTree
 
 
 def brightness_waves2(tree: RGBXmasTree, stop_func):
+    """Blue waves of brightness ripple down the tree, row by row."""
     rows = [
         [3],
         [2, 4, 9, 10, 21],

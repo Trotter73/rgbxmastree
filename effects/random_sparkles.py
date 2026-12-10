@@ -14,6 +14,7 @@ def random_color():
 
 
 def random_sparkles(tree: RGBXmasTree, stop_func):
+    """Random LEDs flash in random colours."""
     s = Sleeper()
     while stop_func is None or not stop_func():
         s.sleep(0.1)

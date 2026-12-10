@@ -6,6 +6,7 @@ from lib.tree import RGBXmasTree
 
 
 def colour_swap(tree: RGBXmasTree, stop_func):
+    """Red and green LEDs swap places every few seconds."""
     colours = (Color('red'), Color('green'))
 
     start_colours = [(0, 0, 0) for _ in tree]

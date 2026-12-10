@@ -10,6 +10,13 @@ def _raise_interrupt(signum, frame):
     raise KeyboardInterrupt
 
 
+def install_signal_handlers():
+    """Ctrl+C, `kill` and `systemctl stop` all end the program cleanly (the LEDs go off and the tree is closed)."""
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _raise_interrupt)
+
+
 def _as_dict(effects):
     if isinstance(effects, dict):
         return dict(effects)

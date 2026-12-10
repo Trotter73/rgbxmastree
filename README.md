@@ -26,6 +26,16 @@ python3 main.py
 ```
 The `main.py` script cycles through the effects, choosing another effect at random every 60-90 seconds (adjustable, see below). It also starts a small web page for controlling the tree.
 
+Some other ways to run it:
+
+```bash
+python3 main.py --list              # list the effects
+python3 main.py --effect snowfall   # run just one effect until Ctrl+C (no schedule, no web page)
+python3 main.py --no-web            # no web page
+python3 main.py --port 8000         # web page on another port
+```
+Press Ctrl+C (or stop the service) to shut down: the tree is switched off and closed properly.
+
 ## Notes
 Most of this code was based on the examples found here https://github.com/ThePiHut/rgbxmastree/.
 
@@ -42,26 +52,38 @@ The `tree.py` module in this repository is heavily modified from the official ve
 * The brightness can be set for individual pixels
 * Updates can be disabled, allowing you to configure the pixel values then apply the changes all at once. To use this set `tree.updates_enabled = False` then call `tree.apply()` to update the state of the LEDs.
 * Uses the `pigpio` SPI driver instead of the default (`rpigpio` I think) to improve update time.
+* Works with gpiozero 1.6 and 2.x. gpiozero 2.x passes pin names such as `GPIO12` to pigpio's bit-banged SPI, which fails, so `_PigpioFactory` in `lib/tree.py` converts them to numbers. You no longer need to pin an old gpiozero version.
 
-## Running as a service
+## Starting at boot
 
-`main.py` is designed to run all the time. The tree switches itself on and off according to a schedule, so you don't need
-cron jobs or a separate script to turn it off. Edit `rgbxmastree.service` to match your username and install path, then:
+Run the installer from the folder you cloned, as your normal user (it uses `sudo` itself):
 
 ```bash
-sudo cp rgbxmastree.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now rgbxmastree.service
+./install-service.sh
 ```
 
-The service stops cleanly (SIGINT/SIGTERM), switching the tree off and closing it properly.
+It fills in your username and the folder path in `rgbxmastree.service`, installs it as a systemd service and starts it, so it
+also runs at every boot. Nothing else needs editing. The user must be in the `gpio` group (the default Raspberry Pi OS
+user is).
 
-## Web page and schedule
+Check on it with `systemctl status rgbxmastree` or `journalctl -u rgbxmastree -f`, restart it with `sudo systemctl restart rgbxmastree`
+and stop it with `sudo systemctl stop rgbxmastree` (the LEDs go off and the pins are released).
+
+If you already start it another way (a crontab `@reboot` line, `rc.local`, or a service you set up by hand), remove that
+first so two copies don't fight over the pins. The installer stops with a message if it finds another service that runs
+the same `main.py`.
+
+The service needs `pigpiod` (the tree always uses pigpio), and the service file makes systemd start it first. If you set the tree up earlier under another service name (for example `rgbtree.service`), disable that one first: `sudo systemctl disable --now rgbtree.service`.
+
+To install it by hand instead, edit `User=`, `WorkingDirectory=` and `ExecStart=` in `rgbxmastree.service`, copy it to
+`/etc/systemd/system/`, then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now rgbxmastree`.
+
+## The web page
 
 `main.py` serves a page on port 8080: `http://<pi-address>:8080/`. There is no password, so keep it on your home network.
 
-* **When:** follow the schedule (default 09:00 to 22:30, local time, windows that span midnight work), or force the tree always on or always off
-* **Brightness:** an overall level, plus optional gradual dimming over the last N minutes before switch-off
+* **When:** follow up to four active periods a day (default 09:00 to 22:30, local time; a period can span midnight), or force the tree always on or always off. Settings saved by an older version, with a single start and end time, are converted automatically
+* **Brightness:** an overall level (up to 400% of the tree's normal level, since the LEDs are quite dim), plus optional gradual dimming over the last N minutes of each period
 * **Effects:** choose which effects are in the shuffle, show just one, set how long each runs, or skip to the next
 * The current state is also available as JSON at `/api/status`
 

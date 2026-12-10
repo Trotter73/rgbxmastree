@@ -1,2 +1,9 @@
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# your web page settings
 schedule.json
+schedule.tmp

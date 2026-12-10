@@ -9,6 +9,7 @@ from lib.tree import RGBXmasTree
 # colour cycle each row separately using a Flasher to control the colour
 
 def colour_flashers(tree: RGBXmasTree, stop_func):
+    """Each row of the tree shifts through its own range of colours."""
     rows = [
         [3],
         [2, 4, 9, 10, 21],

@@ -1,3 +1,5 @@
+import argparse
+import sys
 from functools import partial
 from pathlib import Path
 
@@ -21,7 +23,7 @@ from effects.streams import streams
 from effects.traditional_tree import traditional_tree
 from effects.warm_twinkle import warm_twinkle
 from lib.palettes import GREEN_RED, ICE, RED_GOLD, WARM
-from lib.run_utils import run_random
+from lib.run_utils import install_signal_handlers, run_random, run_single
 from lib.schedule import Schedule
 from lib.web import start_web_server
 
@@ -56,7 +58,55 @@ EFFECTS = {
     "countdown": countdown,
 }
 
-if __name__ == '__main__':
-    schedule = Schedule(Path(__file__).with_name('schedule.json'))
-    start_web_server(schedule, effect_names=EFFECTS.keys(), port=8080)
-    run_random(EFFECTS, schedule=schedule)
+DEFAULT_SETTINGS = Path(__file__).with_name("schedule.json")
+
+
+def _summary(effect):
+    doc = (getattr(effect, "func", effect).__doc__ or "").strip().splitlines()
+    return doc[0] if doc else ""
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="RGB Xmas Tree")
+    parser.add_argument("--list", action="store_true", help="list the effects and exit")
+    parser.add_argument("--effect", metavar="NAME", help="run just this effect (no schedule, no web page)")
+    parser.add_argument("--port", type=int, default=8080, help="web page port (default 8080)")
+    parser.add_argument("--no-web", action="store_true", help="don't start the web page")
+    parser.add_argument("--settings", type=Path, default=DEFAULT_SETTINGS, help="settings file (default schedule.json)")
+    args = parser.parse_args(argv)
+
+    if args.list:
+        for name, effect in EFFECTS.items():
+            print("%-22s %s" % (name, _summary(effect)))
+        return 0
+
+    if args.effect and args.effect not in EFFECTS:
+        print("No effect called %r. Try: python3 main.py --list" % args.effect, file=sys.stderr)
+        return 2
+
+    install_signal_handlers()
+    server = None
+    try:
+        if args.effect:
+            run_single(EFFECTS[args.effect])
+        else:
+            schedule = Schedule(args.settings)
+            if not args.no_web:
+                try:
+                    server = start_web_server(schedule, effect_names=EFFECTS.keys(), port=args.port)
+                    print("Web page on port %d" % args.port, flush=True)
+                except OSError as e:
+                    print("Web page not started (port %d: %s)" % (args.port, e), file=sys.stderr)
+            run_random(EFFECTS, schedule=schedule)
+    except OSError as e:
+        print("Could not set up the tree (is pigpiod running? try: sudo systemctl start pigpiod): %s" % e,
+              file=sys.stderr)
+        return 1
+    finally:
+        if server:
+            server.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
