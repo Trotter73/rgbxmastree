@@ -4,6 +4,30 @@ from colorzero import Color
 from gpiozero import SPIDevice, SourceMixin
 from gpiozero.pins.pigpio import PiGPIOFactory
 
+def _gpio_number(pin):
+    """gpiozero 2.x hands the pigpio software SPI pin names like 'GPIO12'; pigpio needs plain numbers."""
+    return int(str(pin).replace("GPIO", ""))
+
+
+class _PigpioFactory(PiGPIOFactory):
+    """
+    PiGPIOFactory that also works with gpiozero 2.x (the version in Debian 13), where the bit-banged
+    SPI calls fail with "struct.error: required argument is not an integer". With gpiozero 1.6.x the
+    pin numbers are already integers and this changes nothing.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        conn = self._connection
+        for name, count in (("bb_spi_open", 4), ("bb_spi_close", 1), ("bb_spi_xfer", 1)):
+            original = getattr(conn, name)
+
+            def wrapper(*a, _original=original, _count=count):
+                return _original(*[_gpio_number(x) for x in a[:_count]], *a[_count:])
+
+            setattr(conn, name, wrapper)
+
+
 max_brightness = 31
 
 # Colour values are treated as "looks right on screen" values and converted to LED power
@@ -87,7 +111,7 @@ class RGBXmasTree(SourceMixin, SPIDevice):
     def __init__(self, pixels=25, brightness=0.5, mosi_pin=12, clock_pin=25, *args, **kwargs):
         super(RGBXmasTree, self).__init__(mosi_pin=mosi_pin,
                                           clock_pin=clock_pin,
-                                          pin_factory=PiGPIOFactory(),
+                                          pin_factory=_PigpioFactory(),
                                           *args,
                                           **kwargs)
         self._spi.rate = 250000
