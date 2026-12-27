@@ -84,7 +84,7 @@ To install it by hand instead, edit `User=`, `WorkingDirectory=` and `ExecStart=
 
 * **When:** follow up to four active periods a day (default 09:00 to 22:30, local time; a period can span midnight), or force the tree always on or always off. Settings saved by an older version, with a single start and end time, are converted automatically
 * **Brightness:** an overall level (up to 400% of the tree's normal level, since the LEDs are quite dim), plus optional gradual dimming over the last N minutes of each period
-* **Effects:** choose which effects are in the shuffle, show just one, set how long each runs, or skip to the next
+* **Effects:** choose which effects are in the shuffle, show just one, set how long each runs, or skip to the next. `cheerlights` starts unticked (see below); tick it to add it to the shuffle
 * The current state is also available as JSON at `/api/status`
 
 Changes take effect immediately and are saved in `schedule.json` next to `main.py` (not tracked by git). The same settings
@@ -106,6 +106,15 @@ Effects are registered by name in the `EFFECTS` dictionary in `main.py`. Several
 | `snowfall` | Snowflakes fall from the top down random arms |
 | `burst` | A flash at the star spreads outward ring by ring, then fades |
 | `countdown` | Advent-style: the 24 arm LEDs are the days to Christmas, one goes out each day. Sparkles gold and white from Christmas Day for twelve days; otherwise shows the traditional tree |
+
+### CheerLights
+
+`cheerlights` shows the colour set by [CheerLights](https://cheerlights.com/), which people around the world can change, so the tree
+matches every other CheerLights light. When the colour changes it sweeps down the tree from the star. The Pi needs internet access.
+
+* The colour is read every 30 seconds from the public ThingSpeak channel the project publishes on (`URL` in `effects/cheerlights.py`). Nothing to install and no account or key needed
+* If the network is down it keeps the last colour; before the first colour arrives it shows a gentle warm glow
+* Because it needs the internet it is **not** in the shuffle until you tick it on the web page. You can always run it on its own: pick "Only: cheerlights" on the page, or `python3 main.py --effect cheerlights`
 
 ### Writing an effect
 

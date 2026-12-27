@@ -69,8 +69,9 @@ def _periods_from_form(form):
     return periods
 
 
-def make_handler(schedule: Schedule, effect_names):
+def make_handler(schedule: Schedule, effect_names, opt_in=()):
     effect_names = list(effect_names)
+    opt_in = set(opt_in)
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, body, ctype="text/html; charset=utf-8"):
@@ -89,7 +90,7 @@ def make_handler(schedule: Schedule, effect_names):
                 '<option value="%s"%s>Only: %s</option>' % (e(n), " selected" if s["pinned"] == n else "", pretty(n))
                 for n in effect_names]
             boxes = ['<label><input type="checkbox" name="enabled" value="%s"%s> %s</label>' % (
-                e(n), "" if n in s["disabled"] else " checked", pretty(n)) for n in effect_names]
+                e(n), " checked" if schedule.in_shuffle(n, opt_in) else "", pretty(n)) for n in effect_names]
             rows = []
             for i in range(MAX_PERIODS):
                 p = s["periods"][i] if i < len(s["periods"]) else {"start": "", "end": ""}
@@ -134,7 +135,8 @@ def make_handler(schedule: Schedule, effect_names):
                         brightness=_int(form, "brightness", 100), dim_ramp=_int(form, "dim_ramp", 0),
                         dim_to=_int(form, "dim_to", 30), min_time=_int(form, "min_time", 60),
                         max_time=_int(form, "max_time", 90), pinned=get("pinned"),
-                        disabled=[n for n in effect_names if n not in enabled])
+                        disabled=[n for n in effect_names if n not in enabled and n not in opt_in],
+                        extras=[n for n in opt_in if n in enabled])
                 except (ValueError, KeyError) as e:
                     self._page(str(e), 400)
                     return
@@ -152,9 +154,9 @@ class WebServer(ThreadingHTTPServer):
     daemon_threads = True  # a stuck browser connection must never stop the program exiting
 
 
-def start_web_server(schedule: Schedule, effect_names=(), port=8080, host="0.0.0.0"):
+def start_web_server(schedule: Schedule, effect_names=(), port=8080, host="0.0.0.0", opt_in=()):
     """Start the web page in a background thread. Call .stop() on the result to shut it down."""
-    server = WebServer((host, port), make_handler(schedule, effect_names))
+    server = WebServer((host, port), make_handler(schedule, effect_names, opt_in))
     thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
     thread.start()
 

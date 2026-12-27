@@ -9,6 +9,7 @@ from effects.beacon import beacon
 from effects.brightness_waves2 import brightness_waves2
 from effects.burst import burst
 from effects.candy_cane import candy_cane
+from effects.cheerlights import cheerlights
 from effects.colour_cycle import colour_cycle
 from effects.colour_flashers import colour_flashers
 from effects.colour_streams import colour_streams
@@ -56,7 +57,12 @@ EFFECTS = {
     "snowfall": snowfall,
     "burst": burst,
     "countdown": countdown,
+    "cheerlights": cheerlights,
 }
+
+# Effects that are only in the shuffle once switched on in the web page (they can always be picked with
+# "Show: Only ..." or --effect). CheerLights needs the internet.
+OPT_IN = {"cheerlights"}
 
 DEFAULT_SETTINGS = Path(__file__).with_name("schedule.json")
 
@@ -93,11 +99,11 @@ def main(argv=None):
             schedule = Schedule(args.settings)
             if not args.no_web:
                 try:
-                    server = start_web_server(schedule, effect_names=EFFECTS.keys(), port=args.port)
+                    server = start_web_server(schedule, effect_names=EFFECTS.keys(), port=args.port, opt_in=OPT_IN)
                     print("Web page on port %d" % args.port, flush=True)
                 except OSError as e:
                     print("Web page not started (port %d: %s)" % (args.port, e), file=sys.stderr)
-            run_random(EFFECTS, schedule=schedule)
+            run_random(EFFECTS, schedule=schedule, opt_in=OPT_IN)
     except OSError as e:
         print("Could not set up the tree (is pigpiod running? try: sudo systemctl start pigpiod): %s" % e,
               file=sys.stderr)

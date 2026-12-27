@@ -23,7 +23,7 @@ def _as_dict(effects):
     return {getattr(f, "__name__", str(f)): f for f in effects}
 
 
-def run_random(effects, min_time=60, max_time=90, schedule=None):
+def run_random(effects, min_time=60, max_time=90, schedule=None, opt_in=()):
     """
     Cycle through the effects at random (effects: {name: function}, or just a list of functions).
 
@@ -32,6 +32,8 @@ def run_random(effects, min_time=60, max_time=90, schedule=None):
     Changing a setting takes effect immediately.
     """
     effects = _as_dict(effects)
+    if schedule is None:
+        effects = {n: f for n, f in effects.items() if n not in opt_in}
     if len(effects) < 1:
         return
     if len(effects) == 1 and schedule is None:
@@ -62,7 +64,7 @@ def run_random(effects, min_time=60, max_time=90, schedule=None):
                     sleep(1)
 
             version = schedule.version if schedule else 0
-            names, pinned = schedule.pool(list(effects)) if schedule else (list(effects), False)
+            names, pinned = schedule.pool(list(effects), opt_in) if schedule else (list(effects), False)
             names = list(names)
             if not pinned:
                 random.shuffle(names)

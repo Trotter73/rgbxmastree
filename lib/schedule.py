@@ -17,6 +17,7 @@ DEFAULTS = {
     "max_time": 90,
     "pinned": "",          # name of one effect to run on its own ("" = shuffle)
     "disabled": [],        # names of effects left out of the shuffle
+    "extras": [],          # opt-in effects (see OPT_IN in main.py) that have been switched on for the shuffle
 }
 
 
@@ -77,6 +78,7 @@ def _clean(settings: dict) -> dict:
         raise ValueError("the longest effect time must not be less than the shortest")
     s["pinned"] = str(s["pinned"])
     s["disabled"] = sorted(set(str(x) for x in s["disabled"]))
+    s["extras"] = sorted(set(str(x) for x in s["extras"]))
     return s
 
 
@@ -168,13 +170,20 @@ class Schedule:
                 level *= floor + (1 - floor) * (max(lefts) / ramp)
         return level
 
-    def pool(self, all_names):
-        """(effect names to run, pinned?) given the settings."""
+    def in_shuffle(self, name, opt_in=()) -> bool:
+        """Is this effect part of the shuffle? Opt-in effects only are once switched on."""
         with self._lock:
-            pinned, disabled = self.settings["pinned"], set(self.settings["disabled"])
+            if name in self.settings["disabled"]:
+                return False
+            return name not in opt_in or name in self.settings["extras"]
+
+    def pool(self, all_names, opt_in=()):
+        """(effect names to run, pinned?) given the settings. Opt-in effects are left out unless switched on."""
+        with self._lock:
+            pinned = self.settings["pinned"]
         if pinned in all_names:
             return [pinned], True
-        names = [n for n in all_names if n not in disabled]
+        names = [n for n in all_names if self.in_shuffle(n, opt_in)]
         return (names or list(all_names)), False
 
     def state(self) -> dict:
